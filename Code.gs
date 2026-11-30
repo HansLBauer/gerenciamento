@@ -96,7 +96,7 @@ var UBS = (() => {
       const curve = "OMS \xB7 " + measure + " para idade \xB7 " + (sex === 0 ? "Meninos" : "Meninas") + " \xB7 " + (young ? "0\u20135" : key === "weight" ? "5\u201310" : "5\u201319") + " anos";
       rows.push({ key, label, curve, z, text: z.toFixed(2).replace(".", ","), normal: !finding, finding });
     }
-    const available = rows.filter((r) => !r.unavailable);
+    const available = rows.filter((r) => !r.unavailable && r.key !== "bmi");
     if (!available.length) return result;
     const abnormal = available.filter((r) => !r.normal);
     const normal = available.filter((r) => r.normal).map((r) => r.label);
