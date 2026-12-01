@@ -1,5 +1,5 @@
-const CACHE='nova-veneza-shell-5bbb0704cc1f';
-self.addEventListener('install',event=>{self.skipWaiting();event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(["./","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./assets/_commonjsHelpers-Cpj98o6Y.js","./assets/browser-D8a3QxOO.js","./assets/html2canvas.esm-B0tyYwQk.js","./assets/index-DdBV6pZW.js","./assets/index-Shj5o-jW.js","./assets/index-gkK3QA8y.css","./assets/index.es-VnTJtO_B.js","./assets/order-xlsx-pDkJiNme.js","./assets/pdf-C-olXVQ4.js","./assets/purify.es-BhqXAQOW.js","./assets/report-TEq-MgTM.js"])));});
+const CACHE='nova-veneza-shell-8400112c0ff1';
+self.addEventListener('install',event=>{self.skipWaiting();event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(["./","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./assets/_commonjsHelpers-Cpj98o6Y.js","./assets/browser-D8a3QxOO.js","./assets/html2canvas.esm-B0tyYwQk.js","./assets/index-Bj_CbPAp.css","./assets/index-Cpgdbz_M.js","./assets/index-DdBV6pZW.js","./assets/index.es-Bc0B56WA.js","./assets/order-xlsx-pDkJiNme.js","./assets/pdf-C-olXVQ4.js","./assets/purify.es-BhqXAQOW.js","./assets/report-CqhkQEqS.js"])));});
 self.addEventListener('activate',event=>{event.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('nova-veneza-shell-')&&k!==CACHE).map(k=>caches.delete(k))))]));});
 // Cache somente arquivos públicos do aplicativo. Nunca armazenar APIs, pacientes ou senhas.
 self.addEventListener('fetch',event=>{
