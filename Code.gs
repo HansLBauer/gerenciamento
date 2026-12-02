@@ -6470,7 +6470,7 @@ var UBS = (() => {
     return Utilities.base64EncodeWebSafe(Array.from(b, (x) => x > 127 ? x - 256 : x)).replace(/=+$/, "");
   }
   function unbase64(s) {
-    return Uint8Array.from(Utilities.base64DecodeWebSafe(s), (x) => x & 255);
+    return Uint8Array.from(Utilities.base64DecodeWebSafe(s.padEnd(Math.ceil(s.length / 4) * 4, "=")), (x) => x & 255);
   }
   var digest = (s) => base64(sha2562(utf8(s)));
   function randomBytes2(n = 32) {
@@ -7026,6 +7026,14 @@ var UBS = (() => {
       put("Push", { id: digest(sub.endpoint), userId: u.id, subscription: sub, at: iso() });
       return { ok: true };
     }
+    if (input.action === "testDevicePush") {
+      const id = digest(String(input.endpoint || ""));
+      const sub = all("Push").find((s) => s.id === id && s.userId === u.id);
+      requireThat(sub, "Registre este dispositivo antes do teste.");
+      const code = sendPush(sub.subscription, { title: "Teste de notifica\xE7\xE3o", body: "O aviso da unidade chegou a este dispositivo.", tag: "teste-" + Utilities.getUuid() });
+      if (code === 404 || code === 410) remove("Push", id);
+      return { code };
+    }
     if (input.action === "testPush") {
       queue(u.id, "Notifica\xE7\xF5es ativadas", "Este \xE9 um teste de push da USF Nova Veneza. Abra o app para consultar sua agenda.", null);
       return { ok: true };
@@ -7104,7 +7112,13 @@ var UBS = (() => {
     });
     flushPush();
   }
+  function sendPush(subscription, message) {
+    const { url, options } = pushRequest(subscription, message, { privateKey: props().getProperty("VAPID_PRIVATE"), publicKey: props().getProperty("VAPID_PUBLIC"), subject: "https://hanslbauer.github.io/gerenciamento/" });
+    options.payload = Utilities.newBlob(options.payload, "application/octet-stream");
+    return UrlFetchApp.fetch(url, options).getResponseCode();
+  }
   function flushPush(patientId, hasLock = false) {
+    var _a;
     const run = hasLock ? (fn) => fn() : locked;
     const batch = run(() => {
       const list = all("Notificacoes").filter((n) => (!patientId || n.patientId === patientId) && (n.state === "pending" || n.state === "sending" && n.nextTry < Date.now()) && n.nextTry <= Date.now() && n.attempts < 4).slice(0, 10);
@@ -7122,8 +7136,7 @@ var UBS = (() => {
       for (const sub of subscriptions) {
         if ((n.delivered || []).includes(sub.id)) continue;
         try {
-          const request = pushRequest(sub.subscription, { title: n.title, body: n.body, tag: n.id, url: "https://hanslbauer.github.io/gerenciamento/" }, { privateKey: props().getProperty("VAPID_PRIVATE"), publicKey: props().getProperty("VAPID_PUBLIC"), subject: "https://hanslbauer.github.io/gerenciamento/" });
-          const response = UrlFetchApp.fetch(request.url, request.options), code = response.getResponseCode();
+          const code = sendPush(sub.subscription, { title: n.title, body: n.body, tag: n.id });
           if (code === 404 || code === 410) run(() => remove("Push", sub.id));
           else if (code >= 200 && code < 300) {
             n.delivered = [...n.delivered || [], sub.id];
@@ -7136,7 +7149,7 @@ var UBS = (() => {
           n.lastError = String(error.message).slice(0, 120);
         }
       }
-      n.state = retry && n.attempts < 4 ? "pending" : retry ? "failed" : subscriptions.length ? "sent" : "no_device";
+      n.state = retry && n.attempts < 4 ? "pending" : retry ? "failed" : ((_a = n.delivered) == null ? void 0 : _a.length) ? "sent" : "no_device";
       n.nextTry = Date.now() + 6e4 * Math.pow(2, n.attempts);
       run(() => put("Notificacoes", n));
     }
