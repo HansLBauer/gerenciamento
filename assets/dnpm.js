@@ -101,25 +101,24 @@ export function mountDevelopment(form, patient) {
 
   function render() {
     const current = bandFor(months)
-    const ordered = current
-      ? [...bands.filter(band => band[0] <= current[0]).reverse(), ...bands.filter(band => band[0] > current[0])]
-      : bands
     const choices = [['','Não avaliado'],['P','Presente'],['A','Ausente']]
-    find('[data-items]').innerHTML = ordered.map(band => {
+    find('[data-items]').innerHTML = Array.from({length:25}, (_,month) => {
+      const band = bandFor(month)
       const [start,...items] = band
       const last = (bands[bands.indexOf(band)+1]?.[0] ?? 25) - 1
       const range = last === start ? monthLabel(start) : start+' a '+monthLabel(last)
-      const future = !current || start > current[0]
+      const future = !current || month > months
       const level = band === current && start > 0 ? 'alert' : 'refer'
       const rows = items.map((item,i) => {
         const key = start+'-'+i
         const options = choices.map(([value,text]) => `
           <label><input type="checkbox" data-key="${key}" value="${value}"
-            ${(answers[key] ?? '') === value ? 'checked' : ''} ${future ? 'disabled' : ''}>${text}</label>`).join('')
+            ${(future ? '' : answers[key] ?? '') === value ? 'checked' : ''} ${future ? 'disabled' : ''}>${text}</label>`).join('')
         return `<div role="group" aria-label="${item}"><span>${item}</span><div class="dnpm-options">${options}</div></div>`
       }).join('')
-      return `<details data-level="${level}" ${band === current ? 'open' : ''}>
-        <summary>${range}${band === current ? ' · Faixa atual' : future ? ' · Somente consulta' : ''}<span data-flag></span></summary>
+      return `<details data-level="${level}" data-month="${month}">
+        <summary>${monthLabel(month)}${month === months ? ' · Idade atual' : future ? ' · Somente consulta' : ''}<span data-flag></span></summary>
+        ${last > start ? `<small>Marcos de ${range} · A avaliação é compartilhada entre os meses desta faixa.</small>` : ''}
         ${rows}<p data-advice class="${level}"></p></details>`
     }).join('')
     update()
@@ -136,8 +135,10 @@ export function mountDevelopment(form, patient) {
   }
   section.addEventListener('input', ({target}) => {
     if (!target.dataset.key) return setAge()
-    const group = target.closest('[role=group]')
-    for (const option of group.querySelectorAll('input')) option.checked = option === target
+    // A Caderneta avalia cada marco uma vez por faixa, mesmo quando há vários meses.
+    for (const option of section.querySelectorAll(`input[data-key="${target.dataset.key}"]:not(:disabled)`)) {
+      option.checked = option.value === target.value
+    }
     if (target.value) answers[target.dataset.key] = target.value
     else delete answers[target.dataset.key]
     update()
