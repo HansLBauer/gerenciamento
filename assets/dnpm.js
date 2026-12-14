@@ -56,17 +56,14 @@ export function mountDevelopment(form, patient) {
       <label>Dias adicionais<input type="number" min="0" max="6" step="1" value="0"></label>
     </div>
     <p data-age></p>
-    <label class="field">Mês de referência<select>${Array.from({length:25},(_,m)=>`<option value="${m}">${monthLabel(m)}</option>`).join('')}</select></label>
-    <p data-range></p>
-    <div data-items></div>
     <div role="status"></div>
+    <div data-items></div>
     <small><a target="_blank" rel="noopener" href="https://bvsms.saude.gov.br/bvs/publicacoes/caderneta_crianca_menino_passaporte_cidadania_7ed.pdf">Ministério da Saúde · Caderneta, 7ª ed.</a> — marcos e condutas (p. 79–83), correção para 40 semanas (p. 19).<br>
     <a target="_blank" rel="noopener" href="https://www.sbp.com.br/pediatria-para-familias/primeira-infancia/a-crianca-prematura-suas-peculiaridades-e-o-papel-da-familia/">SBP · Prematuridade</a> — idade corrigida nos dois primeiros anos.</small>`
   form.querySelector('[data-growth-notice]').after(section)
   const find = selector => section.querySelector(selector)
   const prem = find('[data-prem]')
   const [weeks,days] = section.querySelectorAll('input[type=number]')
-  const picker = find('select')
   const notes = form.elements.notes
   let summary = saved?.summary || ''
   let months
@@ -81,6 +78,17 @@ export function mountDevelopment(form, patient) {
     if (alerts.length) messages.push(`<p class="alert"><strong>Alerta na faixa atual</strong><br>${alerts.join(' · ')}<br>Verificar a faixa anterior e orientar estímulos.${delayed.length ? '' : ' Reavaliar em 30 dias ou antes se houver sinais de alerta.'}</p>`)
     if (complete && !delayed.length) messages.push('<p class="ok">Todos os marcos da faixa atual estão presentes.</p>')
     find('[role=status]').innerHTML = messages.join('')
+    for (const panel of section.querySelectorAll('details')) {
+      const absent = panel.querySelectorAll('input[value="A"]:checked:not(:disabled)').length
+      const flag = panel.querySelector('[data-flag]')
+      const referral = panel.dataset.level === 'refer'
+      flag.className = absent ? panel.dataset.level : ''
+      flag.textContent = absent ? (referral ? 'Avaliação especializada' : 'Alerta') : ''
+      panel.querySelector('[data-advice]').textContent = absent
+        ? referral ? 'Provável atraso. Acionar a equipe multiprofissional ou a rede especializada em desenvolvimento infantil.'
+          : 'Marco da faixa atual. Verifique a faixa anterior e oriente estímulos.' + (delayed.length ? '' : ' Reavalie em 30 dias ou antes se houver sinais de alerta.')
+        : ''
+    }
     const next = delayed.length ? 'DNPM · marcos em atraso: '+delayed.join(', ') : ''
     if (summary !== next) {
       const lines = notes.value.split('\n')
@@ -92,14 +100,27 @@ export function mountDevelopment(form, patient) {
   }
 
   function render() {
-    const band = bandFor(Number(picker.value))
-    const [start,...items] = band
-    const end = bands[bands.indexOf(band)+1]?.[0] ?? 30
-    const future = !bandFor(months) || start > bandFor(months)[0]
-    find('[data-range]').textContent = `Faixa de ${start} a menos de ${end} meses · MS` + (future ? ' · Somente consulta' : '')
-    find('[data-items]').innerHTML = items.map((item,i) => {
-      const key = start+'-'+i
-      return `<label>${item}<select data-key="${key}" ${future?'disabled':''}>${[['','Não avaliado'],['P','Presente'],['A','Ausente']].map(([value,text])=>`<option value="${value}" ${answers[key]===value?'selected':''}>${text}</option>`).join('')}</select></label>`
+    const current = bandFor(months)
+    const ordered = current
+      ? [...bands.filter(band => band[0] <= current[0]).reverse(), ...bands.filter(band => band[0] > current[0])]
+      : bands
+    const choices = [['','Não avaliado'],['P','Presente'],['A','Ausente']]
+    find('[data-items]').innerHTML = ordered.map(band => {
+      const [start,...items] = band
+      const last = (bands[bands.indexOf(band)+1]?.[0] ?? 25) - 1
+      const range = last === start ? monthLabel(start) : start+' a '+monthLabel(last)
+      const future = !current || start > current[0]
+      const level = band === current && start > 0 ? 'alert' : 'refer'
+      const rows = items.map((item,i) => {
+        const key = start+'-'+i
+        const options = choices.map(([value,text]) => `
+          <label><input type="checkbox" data-key="${key}" value="${value}"
+            ${(answers[key] ?? '') === value ? 'checked' : ''} ${future ? 'disabled' : ''}>${text}</label>`).join('')
+        return `<div role="group" aria-label="${item}"><span>${item}</span><div class="dnpm-options">${options}</div></div>`
+      }).join('')
+      return `<details data-level="${level}" ${band === current ? 'open' : ''}>
+        <summary>${range}${band === current ? ' · Faixa atual' : future ? ' · Somente consulta' : ''}<span data-flag></span></summary>
+        ${rows}<p data-advice class="${level}"></p></details>`
     }).join('')
     update()
   }
@@ -111,12 +132,12 @@ export function mountDevelopment(form, patient) {
     const valid = weeks.validity.valid && days.validity.valid
     months = prem.checked ? valid ? ageMonths(birth,date,280-7*Number(weeks.value)-Number(days.value)) : NaN : chronological
     find('[data-age]').textContent = !prem.checked ? '' : !valid ? 'Informe a idade gestacional ao nascer.' : months < 0 ? 'Antes do termo previsto. Avaliação por marcos indisponível.' : 'Idade corrigida · '+monthLabel(months)
-    picker.value = months >= 0 ? months : 0
     render()
   }
   section.addEventListener('input', ({target}) => {
-    if (target === picker) return render()
     if (!target.dataset.key) return setAge()
+    const group = target.closest('[role=group]')
+    for (const option of group.querySelectorAll('input')) option.checked = option === target
     if (target.value) answers[target.dataset.key] = target.value
     else delete answers[target.dataset.key]
     update()
