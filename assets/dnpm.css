@@ -1,0 +1,13 @@
+.dnpm {margin:1rem 0;padding:1rem;border:1px solid #d5e5e3;border-radius:12px;min-width:0;color:#234349;background:white}
+.dnpm h3 {margin:0}
+.dnpm p {margin:.65rem 0;line-height:1.5}
+.dnpm [data-ig]:not([hidden]),.dnpm [data-items] label {display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:.6rem;padding:.45rem 0}
+.dnpm [data-items] label {grid-template-columns:1fr 10rem;border-top:1px solid #e5efed}
+.dnpm input[type=number],.dnpm select {width:100%;min-width:0;min-height:44px;padding:.45rem;border:1px solid #c3d8d6;background:white;border-radius:8px;color:#183c42;font:inherit}
+.dnpm small {display:block;margin-top:.75rem;line-height:1.55}
+.dnpm a {color:#05665c;text-decoration:underline}
+.dnpm [role=status] p {padding:.85rem;border-radius:9px}
+.dnpm .refer {background:#6722a0;color:white}
+.dnpm .alert {background:#fff1f1;color:#a10c21;border-left:4px solid #cb2136}
+.dnpm .ok {background:#e8f8ef;color:#10603d}
+@media(max-width:530px){.dnpm [data-items] label {grid-template-columns:1fr}.dnpm {padding:.75rem}}

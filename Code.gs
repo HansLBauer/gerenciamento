@@ -3159,6 +3159,7 @@ var UBS = (() => {
   function recordProductivity(patient, raw, at) {
     var _a, _b, _c, _d;
     const input = { ...raw };
+    if (input.dnpm === undefined && patient.productivity) input.dnpm = patient.productivity.dnpm;
     if (input.customRequests === void 0 && ((_a = patient.productivity) == null ? void 0 : _a.customRequests)) input.customRequests = patient.productivity.customRequests;
     if (input.notes && ((_b = patient.productivity) == null ? void 0 : _b.growthLine)) input.notes = manualGrowthNotes(input.notes, patient.productivity.growthLine);
     for (const [key] of pecGroups) if (!(key in input) && ((_c = patient.productivity) == null ? void 0 : _c[key])) input[key] = patient.productivity[key];
@@ -3197,6 +3198,20 @@ var UBS = (() => {
     if (raw.rp) out.rp = String(raw.rp).trim().slice(0, 80);
     out.pressure = String(raw.pressure || "").slice(0, 40);
     out.notes = String(raw.notes || "").slice(0, 6e3);
+    if (raw.dnpm) {
+      const { answers, summary, weeks, days } = raw.dnpm;
+      requireThat(answers && typeof answers === "object" && !Array.isArray(answers), "Marcos inválidos.");
+      for (const key of Object.keys(answers)) {
+        requireThat(/^(0|1|2|4|6|9|12|15|18|24)-[0-3]$/.test(key) && ["P","A"].includes(answers[key]), "Marco inválido.");
+      }
+      requireThat(typeof summary === "string" && summary.length <= 2000, "Resumo inválido.");
+      out.dnpm = { answers, summary };
+      if (weeks != null) {
+        requireThat(Number.isInteger(weeks) && weeks >= 20 && weeks <= 36 && Number.isInteger(days) && days >= 0 && days <= 6, "Idade gestacional inválida.");
+        out.dnpm.weeks = weeks;
+        out.dnpm.days = days;
+      }
+    }
     out.bmi = bmi(out.weight, out.height);
     for (const key of ["cid", "ciap", "sigtap"]) {
       requireThat(Array.isArray(raw[key] || []) && (raw[key] || []).length <= 200, "Quantidade de c\xF3digos excedida (200 por quadro).");
@@ -6788,7 +6803,7 @@ var UBS = (() => {
     const day = patients(date), otherTimes = otherFolderTimes(day);
     const list = day.filter((p) => canSee(u, p)).map((p) => ({ ...viewPatient(u, p), otherFolderTimes: otherTimes(p) }));
     const notices = all("Notificacoes").filter((n) => n.userId === u.id).slice(-30).reverse();
-    return { supportsCustomRequests: true, supportsGrowth: true, supportsExamResults: true, supportsPec: true, supportsPatientEdit: true, supportsAttendanceOnProductivity: true, supportsPaperFields: true, supportsDailyCare: true, supportsQueue: true, patients: list, staff: staff().filter((x) => x.role !== "reception"), stock: stock(u, moves), movements: moves.filter((m) => m.blockId !== "sonda-vesical" && (manager(u) || m.userId === u.id) && (canSeeMaterials(u) || !almox_default.some((b) => b.id === m.blockId))).slice(-100).reverse(), notifications: notices, serverTime: iso(), pushPublicKey: props().getProperty("VAPID_PUBLIC"), user: u };
+    return { supportsDnpm: true, supportsCustomRequests: true, supportsGrowth: true, supportsExamResults: true, supportsPec: true, supportsPatientEdit: true, supportsAttendanceOnProductivity: true, supportsPaperFields: true, supportsDailyCare: true, supportsQueue: true, patients: list, staff: staff().filter((x) => x.role !== "reception"), stock: stock(u, moves), movements: moves.filter((m) => m.blockId !== "sonda-vesical" && (manager(u) || m.userId === u.id) && (canSeeMaterials(u) || !almox_default.some((b) => b.id === m.blockId))).slice(-100).reverse(), notifications: notices, serverTime: iso(), pushPublicKey: props().getProperty("VAPID_PUBLIC"), user: u };
   }
   function createPatients(u, input) {
     requireThat(reception(u) || manager(u) || clinical(u), "Seu perfil \xE9 somente leitura.");
